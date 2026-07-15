@@ -1,0 +1,78 @@
+http:
+  routers:
+    ind1-api:
+      rule: "(Host(`admin.ind1.localhost`) || Host(`hub.ind1.localhost`) || Host(`orgs.ind1.localhost`)) && PathPrefix(`/api`)"
+      priority: 100
+      service: ind1-api
+    ind1-admin:
+      rule: "Host(`admin.ind1.localhost`)"
+      service: ind1-admin
+    ind1-hub:
+      rule: "Host(`hub.ind1.localhost`)"
+      service: ind1-hub
+    ind1-orgs:
+      rule: "Host(`orgs.ind1.localhost`)"
+      service: ind1-orgs
+    deu1-api:
+      rule: "(Host(`admin.deu1.localhost`) || Host(`hub.deu1.localhost`) || Host(`orgs.deu1.localhost`)) && PathPrefix(`/api`)"
+      priority: 100
+      service: deu1-api
+    deu1-admin:
+      rule: "Host(`admin.deu1.localhost`)"
+      service: deu1-admin
+    deu1-hub:
+      rule: "Host(`hub.deu1.localhost`)"
+      service: deu1-hub
+    deu1-orgs:
+      rule: "Host(`orgs.deu1.localhost`)"
+      service: deu1-orgs
+    usa1-api:
+      rule: "(Host(`admin.usa1.localhost`) || Host(`hub.usa1.localhost`) || Host(`orgs.usa1.localhost`)) && PathPrefix(`/api`)"
+      priority: 100
+      service: usa1-api
+    usa1-admin:
+      rule: "Host(`admin.usa1.localhost`)"
+      service: usa1-admin
+    usa1-hub:
+      rule: "Host(`hub.usa1.localhost`)"
+      service: usa1-hub
+    usa1-orgs:
+      rule: "Host(`orgs.usa1.localhost`)"
+      service: usa1-orgs
+  services:
+    ind1-api:
+      loadBalancer:
+        servers: [{ url: "http://server1-ind1:8081" }]
+    ind1-admin:
+      loadBalancer:
+        servers: [{ url: "http://admin-portal-ind1:8080" }]
+    ind1-hub:
+      loadBalancer:
+        servers: [{ url: "http://hub-portal-ind1:8080" }]
+    ind1-orgs:
+      loadBalancer:
+        servers: [{ url: "http://orgs-portal-ind1:8080" }]
+    deu1-api:
+      loadBalancer:
+        servers: [{ url: "http://server1-deu1:8081" }]
+    deu1-admin:
+      loadBalancer:
+        servers: [{ url: "http://admin-portal-deu1:8080" }]
+    deu1-hub:
+      loadBalancer:
+        servers: [{ url: "http://hub-portal-deu1:8080" }]
+    deu1-orgs:
+      loadBalancer:
+        servers: [{ url: "http://orgs-portal-deu1:8080" }]
+    usa1-api:
+      loadBalancer:
+        servers: [{ url: "http://server1-usa1:8081" }]
+    usa1-admin:
+      loadBalancer:
+        servers: [{ url: "http://admin-portal-usa1:8080" }]
+    usa1-hub:
+      loadBalancer:
+        servers: [{ url: "http://hub-portal-usa1:8080" }]
+    usa1-orgs:
+      loadBalancer:
+        servers: [{ url: "http://orgs-portal-usa1:8080" }]
