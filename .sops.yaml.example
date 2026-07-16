@@ -1,3 +1,3 @@
 creation_rules:
-  - path_regex: secrets/(staging|prod)/.*\.env$
+  - path_regex: secrets/staging/.*\.(env|wireguard\.conf)$
     age: age1replace_with_your_organization_age_recipient

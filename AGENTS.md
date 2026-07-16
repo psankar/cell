@@ -6,37 +6,37 @@ These instructions apply to the entire repository and to AI coding tools includi
 
 - Preserve the cell boundary. PostgreSQL must never publish a host port.
 - Never attach a portal to a backend or mesh network.
-- Never expose `server2` through Traefik or a public host address. Production may bind it only to `WG_LISTEN_ADDRESS:8082`.
+- Never expose `server2` through Traefik or a public host address. STAGING may bind it only to `WG_LISTEN_ADDRESS:8082`.
 - Keep `server1` behind the same-origin `/api` routes unless a reviewed requirement explicitly adds a public API domain.
 - Cross-cell traffic must target TCP 8082 on the WireGuard subnet. Do not add broad API-container internet egress.
 - Do not mount `/var/run/docker.sock` into Traefik. Routing uses the file provider.
 - Never commit plaintext secrets, private keys, generated WireGuard configurations, or decrypted runtime environments.
-- Staging and production must use prebuilt artifacts. Do not add `build:` sections to `deploy/runtime/compose.yml`.
-- Database schema changes must be forward migrations in `migrations/`; do not edit an already deployed migration.
+- STAGING must use prebuilt artifacts. Do not add `build:` sections to `deploy/staging/compose.yml`.
+- Database schema changes must be forward migrations in `backend/migrations/`; do not edit an already deployed migration.
 
 ## Repository map
 
-- `cmd/server1`: portal-facing API
-- `cmd/server2`: WireGuard-only internal API
-- `cmd/migrate`: ordered SQL migration runner
-- `internal/platform`: shared runtime, HTTP, logging, and database code
-- `apps/*-portal`: the three React entry points
-- `apps/portal-shell`: shared portal UI
+- `backend/cmd/server1`: portal-facing API
+- `backend/cmd/server2`: WireGuard-only internal API
+- `backend/cmd/migrate`: ordered SQL migration runner
+- `backend/internal/platform`: shared runtime, HTTP, logging, and database code
+- `backend/migrations`: forward-only database migrations
+- `backend/go.mod`: backend Go module boundary
+- `admin-portal`, `hub-portal`, `orgs-portal`: top-level React applications
+- `portal-shell`: shared portal UI and portal container runtime
 - `deploy/dev`: three-cell local emulation
-- `deploy/runtime`: one-cell staging/production Compose definition
-- `deploy/scripts`: secret rendering, WireGuard, and firewall setup
-- `config/cells.csv.example`: public cell inventory format
+- `deploy/staging`: one-cell, prebuilt-image STAGING Compose definition
+- `Makefile`: the only command interface for source checks, DEV, STAGING, and image publishing
+- `secrets/staging`: SOPS-encrypted per-cell runtime and WireGuard configuration
 
 ## Before finishing a change
 
 Run:
 
 ```sh
-GOCACHE=/tmp/multicell-go-cache go test ./...
-npm test
-./deploy/scripts/check-secrets.sh
-./cell dev validate
-./cell dev smoke
+make test
+make dev-validate
+make dev-smoke
 ```
 
 For deployment or Dockerfile changes, also build the affected images. Confirm with `docker compose config` that portals have ingress only, PostgreSQL has backend only, and no public port maps to PostgreSQL or `server1`.

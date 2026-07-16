@@ -54,14 +54,14 @@ services:
     volumes: ["postgres_ind1:/var/lib/postgresql/data"]
     networks: [ind1_backend]
   migrate-ind1:
-    build: { context: ../.., dockerfile: build/Dockerfile.migrate }
+    build: { context: ../../backend, dockerfile: Dockerfile.migrate }
     environment: { DATABASE_URL: "postgres://cell:dev-only-password@postgres-ind1:5432/cell?sslmode=disable" }
     depends_on: { postgres-ind1: { condition: service_healthy } }
     networks: [ind1_backend]
     restart: "no"
   server1-ind1:
     <<: *api
-    build: { context: ../.., dockerfile: build/Dockerfile.service, args: { SERVICE: server1 } }
+    build: { context: ../../backend, dockerfile: Dockerfile.service, args: { SERVICE: server1 } }
     environment:
       APP_ENV: development
       CELL_ID: ind1
@@ -71,7 +71,7 @@ services:
     networks: [ind1_ingress, ind1_backend, mesh]
   server2-ind1:
     <<: *api
-    build: { context: ../.., dockerfile: build/Dockerfile.service, args: { SERVICE: server2 } }
+    build: { context: ../../backend, dockerfile: Dockerfile.service, args: { SERVICE: server2 } }
     environment:
       APP_ENV: development
       CELL_ID: ind1
@@ -81,15 +81,15 @@ services:
     networks: [ind1_backend, mesh]
   admin-portal-ind1:
     <<: *portal
-    build: { context: ../.., dockerfile: build/Dockerfile.portal, args: { PORTAL: admin-portal } }
+    build: { context: ../.., dockerfile: portal-shell/Dockerfile, args: { PORTAL: admin-portal } }
     networks: [ind1_ingress]
   hub-portal-ind1:
     <<: *portal
-    build: { context: ../.., dockerfile: build/Dockerfile.portal, args: { PORTAL: hub-portal } }
+    build: { context: ../.., dockerfile: portal-shell/Dockerfile, args: { PORTAL: hub-portal } }
     networks: [ind1_ingress]
   orgs-portal-ind1:
     <<: *portal
-    build: { context: ../.., dockerfile: build/Dockerfile.portal, args: { PORTAL: orgs-portal } }
+    build: { context: ../.., dockerfile: portal-shell/Dockerfile, args: { PORTAL: orgs-portal } }
     networks: [ind1_ingress]
 
   postgres-deu1:
@@ -97,14 +97,14 @@ services:
     volumes: ["postgres_deu1:/var/lib/postgresql/data"]
     networks: [deu1_backend]
   migrate-deu1:
-    build: { context: ../.., dockerfile: build/Dockerfile.migrate }
+    build: { context: ../../backend, dockerfile: Dockerfile.migrate }
     environment: { DATABASE_URL: "postgres://cell:dev-only-password@postgres-deu1:5432/cell?sslmode=disable" }
     depends_on: { postgres-deu1: { condition: service_healthy } }
     networks: [deu1_backend]
     restart: "no"
   server1-deu1:
     <<: *api
-    build: { context: ../.., dockerfile: build/Dockerfile.service, args: { SERVICE: server1 } }
+    build: { context: ../../backend, dockerfile: Dockerfile.service, args: { SERVICE: server1 } }
     environment:
       APP_ENV: development
       CELL_ID: deu1
@@ -114,7 +114,7 @@ services:
     networks: [deu1_ingress, deu1_backend, mesh]
   server2-deu1:
     <<: *api
-    build: { context: ../.., dockerfile: build/Dockerfile.service, args: { SERVICE: server2 } }
+    build: { context: ../../backend, dockerfile: Dockerfile.service, args: { SERVICE: server2 } }
     environment:
       APP_ENV: development
       CELL_ID: deu1
@@ -124,15 +124,15 @@ services:
     networks: [deu1_backend, mesh]
   admin-portal-deu1:
     <<: *portal
-    build: { context: ../.., dockerfile: build/Dockerfile.portal, args: { PORTAL: admin-portal } }
+    build: { context: ../.., dockerfile: portal-shell/Dockerfile, args: { PORTAL: admin-portal } }
     networks: [deu1_ingress]
   hub-portal-deu1:
     <<: *portal
-    build: { context: ../.., dockerfile: build/Dockerfile.portal, args: { PORTAL: hub-portal } }
+    build: { context: ../.., dockerfile: portal-shell/Dockerfile, args: { PORTAL: hub-portal } }
     networks: [deu1_ingress]
   orgs-portal-deu1:
     <<: *portal
-    build: { context: ../.., dockerfile: build/Dockerfile.portal, args: { PORTAL: orgs-portal } }
+    build: { context: ../.., dockerfile: portal-shell/Dockerfile, args: { PORTAL: orgs-portal } }
     networks: [deu1_ingress]
 
   postgres-usa1:
@@ -140,14 +140,14 @@ services:
     volumes: ["postgres_usa1:/var/lib/postgresql/data"]
     networks: [usa1_backend]
   migrate-usa1:
-    build: { context: ../.., dockerfile: build/Dockerfile.migrate }
+    build: { context: ../../backend, dockerfile: Dockerfile.migrate }
     environment: { DATABASE_URL: "postgres://cell:dev-only-password@postgres-usa1:5432/cell?sslmode=disable" }
     depends_on: { postgres-usa1: { condition: service_healthy } }
     networks: [usa1_backend]
     restart: "no"
   server1-usa1:
     <<: *api
-    build: { context: ../.., dockerfile: build/Dockerfile.service, args: { SERVICE: server1 } }
+    build: { context: ../../backend, dockerfile: Dockerfile.service, args: { SERVICE: server1 } }
     environment:
       APP_ENV: development
       CELL_ID: usa1
@@ -157,7 +157,7 @@ services:
     networks: [usa1_ingress, usa1_backend, mesh]
   server2-usa1:
     <<: *api
-    build: { context: ../.., dockerfile: build/Dockerfile.service, args: { SERVICE: server2 } }
+    build: { context: ../../backend, dockerfile: Dockerfile.service, args: { SERVICE: server2 } }
     environment:
       APP_ENV: development
       CELL_ID: usa1
@@ -167,15 +167,15 @@ services:
     networks: [usa1_backend, mesh]
   admin-portal-usa1:
     <<: *portal
-    build: { context: ../.., dockerfile: build/Dockerfile.portal, args: { PORTAL: admin-portal } }
+    build: { context: ../.., dockerfile: portal-shell/Dockerfile, args: { PORTAL: admin-portal } }
     networks: [usa1_ingress]
   hub-portal-usa1:
     <<: *portal
-    build: { context: ../.., dockerfile: build/Dockerfile.portal, args: { PORTAL: hub-portal } }
+    build: { context: ../.., dockerfile: portal-shell/Dockerfile, args: { PORTAL: hub-portal } }
     networks: [usa1_ingress]
   orgs-portal-usa1:
     <<: *portal
-    build: { context: ../.., dockerfile: build/Dockerfile.portal, args: { PORTAL: orgs-portal } }
+    build: { context: ../.., dockerfile: portal-shell/Dockerfile, args: { PORTAL: orgs-portal } }
     networks: [usa1_ingress]
 
 networks:

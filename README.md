@@ -1,17 +1,15 @@
 # Multi-cell platform
 
-This repository is a working three-cell starter for `ind1`, `deu1`, and `usa1`. Each cell contains PostgreSQL, public-facing `server1`, WireGuard-only `server2`, and the Admin, Hub, and Organizations React portals.
+This repository runs three isolated cells: `ind1`, `deu1`, and `usa1`. Each cell has PostgreSQL, portal-facing `server1`, WireGuard-only `server2`, and the Admin, Hub, and Organizations React portals.
 
-Production portal requests use these routes:
+There are exactly two environments:
 
-- `<cell>.example.net` → Admin Portal
-- `<cell>.example.com` → Hub Portal
-- `<cell>.example.org` → Organizations Portal
-- `/api/*` on each portal host → that cell's `server1`
+- `DEV`: three cells on Docker Desktop or Docker Engine, built from this source tree.
+- `STAGING`: one production-like cell per Linux VM, pulled from prebuilt container images.
 
-`server1` has no separately published port. `server2` is bound only to the cell's `10.80.0.x` WireGuard address. PostgreSQL has no host port.
+The root `Makefile` is the only command interface. There are no deployment shell scripts and no root JavaScript package; every portal owns its `package.json` and lockfile.
 
-## Architecture
+## Network boundaries
 
 ```mermaid
 flowchart LR
@@ -22,125 +20,106 @@ flowchart LR
     Traefik -->|same-origin /api| S1[server1]
     S1 --> DB[(PostgreSQL)]
     S2[server2] --> DB
-    S1 -->|10.80.0.0/24:8082| WG[WireGuard full mesh]
-    S2 -->|10.80.0.0/24:8082| WG
-    WG --> Other[server2 in other cells]
+    S1 -->|WireGuard subnet TCP 8082| WG[Cell mesh]
+    S2 -->|WireGuard subnet TCP 8082| WG
+    WG --> Remote[server2 in another cell]
 ```
 
-The public ingress, per-cell backend, and cross-cell mesh are separate networks. Portal containers have no route to `server2` or PostgreSQL. Production API egress is filtered by nftables so the mesh bridge can reach only TCP port 8082 on the WireGuard subnet.
+For cell `ind1`, STAGING maps Admin to `ind1.example.net`, Hub to `ind1.example.com`, and Organizations to `ind1.example.org`. Each portal calls only same-origin `/api`; Traefik sends that path to the local `server1`. PostgreSQL and `server1` publish no host ports. `server2` binds only to the VM's WireGuard address, and nftables permits cross-cell traffic only to TCP 8082 on the WireGuard subnet.
 
 ## Prerequisites
 
-Development requires Docker Engine with Compose v2. Staging and production hosts additionally require Linux, WireGuard tools, nftables, SOPS, an age private key, and ports 80/TCP, 443/TCP, and 51820/UDP available.
+DEV requires Docker with Compose v2 and Make on Linux or macOS. Local source checks additionally require Go 1.25 and Node.js 22.
 
-For local Go or React work, use Go 1.25 and Node 22. The containers pin their own toolchains.
+STAGING requires a Linux VM with Docker Compose v2, Make, SOPS, an age identity, WireGuard tools, and nftables. The VM must accept 80/TCP, 443/TCP, and 51820/UDP. Portal DNS records and WireGuard peer endpoints must resolve to the correct VMs.
 
-## Development
+## DEV
 
-Start all three cells with one command:
+Start all cells and build their images:
 
 ```sh
-./cell dev up
+make dev-up
 ```
 
-Open any of these examples:
-
-- <http://admin.ind1.localhost>
-- <http://hub.deu1.localhost>
-- <http://orgs.usa1.localhost>
-
-Other commands:
+Examples are available at <http://admin.ind1.localhost>, <http://hub.deu1.localhost>, and <http://orgs.usa1.localhost>.
 
 ```sh
-./cell dev status
-./cell dev logs
-./cell dev validate
-./cell dev smoke
-./cell dev down
+make dev-status
+make dev-logs
+make dev-validate
+make dev-smoke
+make dev-down
 ```
 
-Development deliberately uses Docker network emulation rather than privileged WireGuard containers. The isolation shape remains the same: one ingress and backend network per cell, plus an API-only mesh network. The checked-in development password is never used outside the development Compose file.
+DEV emulates the WireGuard mesh with a private Docker network. It preserves the important boundaries: portals are ingress-only, each database is backend-only, and internal APIs are on the API mesh.
 
-Run source checks with:
+Source-only workflows are:
 
 ```sh
+make deps
 make test
 make build
 ```
 
-## Build immutable deployment images
+## Build deployment images
 
-CI or a trusted build host builds all six images without changing staging or production hosts:
+`make publish` builds and tags all six deployment images locally. Despite the target name, it intentionally does not push them yet.
 
 ```sh
-./cell images registry.example.net/team 2026.07.15-1
-docker push registry.example.net/team/multicell-server1:2026.07.15-1
-# Push the matching multicell-server2, multicell-migrate, and three portal images as well.
+make publish TAG=2026.07.16-1
 ```
 
-Use an immutable release tag. Never use `latest` for a deployment.
+The default registry is `ghcr.io/vetchium` and the default tag is the current 12-character Git commit. Override either when needed:
 
-## Configure a cell
+```sh
+make publish REGISTRY=ghcr.io/vetchium TAG=2026.07.16-1
+```
 
-1. Copy `config/cells.csv.example` to the ignored/local `config/cells.csv` path and replace every WireGuard endpoint and public key. Commit the completed inventory if public keys and hostnames are not considered sensitive by your organization.
-2. Generate each cell's WireGuard key pair with `wg genkey | tee private.key | wg pubkey`. Put only the public key in the inventory.
-3. Copy `.sops.yaml.example` to `.sops.yaml` and set the organization's age recipient.
-4. Create a plaintext file from `secrets/<environment>/ind1.env.example`, replace every value, then encrypt it:
+This creates `multicell-server1`, `multicell-server2`, `multicell-migrate`, `multicell-admin-portal`, `multicell-hub-portal`, and `multicell-orgs-portal`. STAGING never compiles source and its Compose file contains no `build:` entries.
+
+## Configure a STAGING cell
+
+1. Copy `.sops.yaml.example` to `.sops.yaml` and replace the age recipient.
+2. Copy `secrets/staging/ind1.env.example` to a temporary location. Set the cell ID, database password and matching URL, remote `server2` WireGuard URLs, domains, ACME email, registry, and immutable image tag.
+3. Encrypt it directly to the expected path:
 
    ```sh
-   sops --encrypt --input-type dotenv --output-type dotenv plaintext.env > secrets/prod/ind1.env
+   sops --encrypt --input-type dotenv --output-type dotenv /secure/tmp/ind1.env > secrets/staging/ind1.env
    ```
 
-5. Securely delete `plaintext.env`. Never commit it. Repeat for each cell and environment.
-6. Point the three portal DNS records at the cell host. Point each `*-vpn` endpoint at the same host or another routable WireGuard endpoint.
+4. Copy `secrets/staging/ind1.wireguard.conf.example` to a temporary location. Set the private key and every peer's public key, address, and endpoint, then encrypt it:
 
-The PostgreSQL password must contain only URL-safe characters because it is embedded in a connection URL. Runtime plaintext is decrypted into `/dev/shm`, consumed by Compose, and removed after the command. Selected variables become process environment variables; secrets are never copied into images or source-controlled plaintext.
+   ```sh
+   sops --encrypt /secure/tmp/ind1.wireguard.conf > secrets/staging/ind1.wireguard.conf
+   ```
 
-## Staging and production
+5. Securely remove both plaintext temporary files. Repeat with filenames matching each `CELL_ID`.
 
-On the target cell host, install the repository's deployment bundle and authenticate Docker to the image registry. Then run one command:
+Only SOPS-encrypted runtime files belong in the repository. The Makefile decrypts them with mode `0600` under `/dev/shm/multicell-staging-<cell>` and removes the plaintext when the command exits. Docker passes selected values as process environment variables; secrets are never copied into images.
 
-```sh
-CELL_ID=ind1 ./cell staging up
-CELL_ID=ind1 ./cell prod up
-```
+Use a URL-safe PostgreSQL password (`A-Z`, `a-z`, `0-9`, `.`, `_`, `~`, or `-`) because it appears in `DATABASE_URL`. The example uses Let's Encrypt's production ACME endpoint so the production-like portals receive browser-trusted certificates. Use the staging ACME endpoint while testing certificate issuance if desired.
 
-Staging uses Let's Encrypt's staging CA; production uses the production CA. Traefik performs HTTP-01 validation and redirects HTTP to HTTPS. Ensure public DNS is correct before `prod up` to avoid issuance failures and rate limits.
+## STAGING
 
-Operational commands use the same interface:
+Authenticate the Linux VM to GHCR, install the deployment repository, and run:
 
 ```sh
-CELL_ID=ind1 ./cell prod status
-CELL_ID=ind1 ./cell prod logs
-CELL_ID=ind1 ./cell prod validate
-CELL_ID=ind1 ./cell prod down
+make staging-validate CELL_ID=ind1
+make staging-up CELL_ID=ind1
 ```
 
-`up` configures `wg-cell`, installs the dedicated nftables rules, pulls prebuilt images, runs migrations, and starts the services. It may request `sudo` for WireGuard and nftables. It does not compile source.
+`staging-up` decrypts configuration, starts `wg-cell`, installs the dedicated `inet multicell` nftables table, pulls the pinned images, runs migrations, and starts the cell. It may request `sudo` for WireGuard and nftables.
+
+```sh
+make staging-status CELL_ID=ind1
+make staging-logs CELL_ID=ind1
+make staging-down CELL_ID=ind1
+```
+
+Traefik performs HTTP-01 validation and redirects HTTP to HTTPS. Keep `postgres_data` and `traefik_acme` backed up, monitor certificate expiry and WireGuard handshakes, and test database restores regularly.
 
 ## API endpoints
 
-`server1`:
+`server1` provides `/healthz`, `/readyz`, `/metrics`, and `/api/v1/cell`. `server2` provides `/healthz`, `/readyz`, `/metrics`, `/internal/v1/info`, and `/internal/v1/peers` only on internal networks.
 
-- `GET /healthz`
-- `GET /readyz`
-- `GET /metrics`
-- `GET /api/v1/cell`
-
-`server2`, reachable only inside a cell backend or over WireGuard:
-
-- `GET /healthz`
-- `GET /readyz`
-- `GET /metrics`
-- `GET /internal/v1/info`
-- `GET /internal/v1/peers`
-
-WireGuard authenticates cell hosts, but application-level authorization is still required before adding sensitive business endpoints. Do not treat possession of network access as user authorization.
-
-## Production notes
-
-- Back up each cell's `postgres_data` volume and test restores regularly.
-- Persist and back up Traefik's `traefik_acme` volume to avoid unnecessary certificate reissuance.
-- Rotate database credentials with a planned PostgreSQL role update; changing only the SOPS file does not change the existing database role.
-- Monitor `/readyz`, `/metrics`, certificate expiry, WireGuard handshakes, PostgreSQL storage, and migration job results.
-- The nftables script owns only the `inet multicell` table and preserves the host's other firewall policy. Integrate equivalent rules into your host firewall manager if it rewrites nftables.
+WireGuard authenticates cell hosts, not application users. Add application-level authorization before introducing sensitive business endpoints.

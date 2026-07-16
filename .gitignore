@@ -8,4 +8,5 @@ coverage/
 *.log
 *.pem
 *.key
+secrets/staging/*.wireguard.conf
 traefik/acme.json

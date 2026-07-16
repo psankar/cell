@@ -15,9 +15,10 @@ services:
       - --api.dashboard=false
       - --ping=true
     ports: ["80:80", "443:443"]
-    volumes:
-      - ${TRAEFIK_DYNAMIC_FILE}:/etc/traefik/dynamic.yml:ro
-      - traefik_acme:/acme
+    configs:
+      - source: traefik_dynamic
+        target: /etc/traefik/dynamic.yml
+    volumes: ["traefik_acme:/acme"]
     networks: [edge, ingress]
     restart: unless-stopped
     security_opt: ["no-new-privileges:true"]
@@ -42,8 +43,7 @@ services:
 
   migrate:
     image: ${IMAGE_REGISTRY}/multicell-migrate:${IMAGE_TAG}
-    environment:
-      DATABASE_URL: ${DATABASE_URL}
+    environment: { DATABASE_URL: "${DATABASE_URL}" }
     depends_on:
       postgres: { condition: service_healthy }
     networks: [backend]
@@ -99,18 +99,69 @@ services:
     restart: unless-stopped
     security_opt: ["no-new-privileges:true"]
     cap_drop: ["ALL"]
+
   hub-portal:
     image: ${IMAGE_REGISTRY}/multicell-hub-portal:${IMAGE_TAG}
     networks: [ingress]
     restart: unless-stopped
     security_opt: ["no-new-privileges:true"]
     cap_drop: ["ALL"]
+
   orgs-portal:
     image: ${IMAGE_REGISTRY}/multicell-orgs-portal:${IMAGE_TAG}
     networks: [ingress]
     restart: unless-stopped
     security_opt: ["no-new-privileges:true"]
     cap_drop: ["ALL"]
+
+configs:
+  traefik_dynamic:
+    content: |
+      http:
+        middlewares:
+          security-headers:
+            headers:
+              contentTypeNosniff: true
+              referrerPolicy: no-referrer
+              stsSeconds: 31536000
+              stsIncludeSubdomains: true
+          compression:
+            compress: {}
+        routers:
+          api:
+            rule: "(Host(`${ADMIN_HOST}`) || Host(`${HUB_HOST}`) || Host(`${ORGS_HOST}`)) && PathPrefix(`/api`)"
+            priority: 100
+            entryPoints: [websecure]
+            middlewares: [security-headers, compression]
+            service: server1
+            tls: { certResolver: letsencrypt }
+          admin:
+            rule: "Host(`${ADMIN_HOST}`)"
+            entryPoints: [websecure]
+            middlewares: [security-headers, compression]
+            service: admin-portal
+            tls: { certResolver: letsencrypt }
+          hub:
+            rule: "Host(`${HUB_HOST}`)"
+            entryPoints: [websecure]
+            middlewares: [security-headers, compression]
+            service: hub-portal
+            tls: { certResolver: letsencrypt }
+          orgs:
+            rule: "Host(`${ORGS_HOST}`)"
+            entryPoints: [websecure]
+            middlewares: [security-headers, compression]
+            service: orgs-portal
+            tls: { certResolver: letsencrypt }
+        services:
+          server1:
+            loadBalancer: { servers: [{ url: "http://server1:8081" }] }
+          admin-portal:
+            loadBalancer: { servers: [{ url: "http://admin-portal:8080" }] }
+          hub-portal:
+            loadBalancer: { servers: [{ url: "http://hub-portal:8080" }] }
+          orgs-portal:
+            loadBalancer: { servers: [{ url: "http://orgs-portal:8080" }] }
 
 networks:
   edge: {}

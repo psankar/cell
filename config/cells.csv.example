@@ -1,4 +1,0 @@
-# cell_id,wg_address,wg_endpoint,wg_public_key,admin_host,hub_host,orgs_host
-ind1,10.80.0.1/32,ind1-vpn.example.invalid:51820,REPLACE_WITH_IND1_WIREGUARD_PUBLIC_KEY,ind1.example.net,ind1.example.com,ind1.example.org
-deu1,10.80.0.2/32,deu1-vpn.example.invalid:51820,REPLACE_WITH_DEU1_WIREGUARD_PUBLIC_KEY,deu1.example.net,deu1.example.com,deu1.example.org
-usa1,10.80.0.3/32,usa1-vpn.example.invalid:51820,REPLACE_WITH_USA1_WIREGUARD_PUBLIC_KEY,usa1.example.net,usa1.example.com,usa1.example.org
