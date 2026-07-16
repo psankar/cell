@@ -20,7 +20,7 @@ flowchart LR
     Traefik -->|same-origin /api| PortalAPI[portal-api]
     PortalAPI --> DB[(PostgreSQL)]
     MeshAPI[mesh-api] --> DB
-    PortalAPI -->|WireGuard subnet TCP 8082| WG[Cell mesh]
+    PortalAPI -->|cross-cell request| WG[Cell mesh]
     MeshAPI -->|WireGuard subnet TCP 8082| WG
     WG --> Remote[mesh-api in another cell]
 ```
@@ -53,6 +53,16 @@ make dev-down
 
 DEV emulates the WireGuard mesh with a private Docker network. It preserves the important boundaries: portals are ingress-only, each database is backend-only, and internal APIs are on the API mesh.
 
+Each fresh DEV database is initialized from the single `backend/migrations/001_init.sql` file and receives one native test hub user, organization, organization user, and opening:
+
+| Cell | Hub user | Organization | Organization user | Opening |
+|---|---|---|---|---|
+| `ind1` | `11111111-1111-4111-8111-111111111111` | `22222222-2222-4222-8222-111111111111` | `33333333-3333-4333-8333-111111111111` | `44444444-4444-4444-8444-111111111111` |
+| `deu1` | `11111111-1111-4111-8111-222222222222` | `22222222-2222-4222-8222-222222222222` | `33333333-3333-4333-8333-222222222222` | `44444444-4444-4444-8444-222222222222` |
+| `usa1` | `11111111-1111-4111-8111-333333333333` | `22222222-2222-4222-8222-333333333333` | `33333333-3333-4333-8333-333333333333` | `44444444-4444-4444-8444-333333333333` |
+
+For the temporary Basic authentication scheme, each user UUID is also its password. STAGING explicitly runs the same schema with test seeding disabled.
+
 Source-only workflows are:
 
 ```sh
@@ -63,16 +73,10 @@ make build
 
 ## Build deployment images
 
-`make publish` builds and tags all six deployment images locally. Despite the target name, it intentionally does not push them yet.
+`make publish` builds all six deployment images locally with the explicit `ghcr.io/vetchium` registry and `latest` tag. Despite the target name, it intentionally does not push them.
 
 ```sh
-make publish TAG=2026.07.16-1
-```
-
-The default registry is `ghcr.io/vetchium` and the default tag is the current 12-character Git commit. Override either when needed:
-
-```sh
-make publish REGISTRY=ghcr.io/vetchium TAG=2026.07.16-1
+make publish
 ```
 
 This creates `multicell-portal-api`, `multicell-mesh-api`, `multicell-migrate`, `multicell-admin-portal`, `multicell-hub-portal`, and `multicell-orgs-portal`. STAGING never compiles source and its Compose file contains no `build:` entries.
@@ -80,7 +84,7 @@ This creates `multicell-portal-api`, `multicell-mesh-api`, `multicell-migrate`, 
 ## Configure a STAGING cell
 
 1. Copy `.sops.yaml.example` to `.sops.yaml` and replace the age recipient.
-2. Copy `secrets/staging/ind1.env.example` to a temporary location. Set the cell ID, database password and matching URL, remote `mesh-api` WireGuard URLs, domains, ACME email, registry, and immutable image tag.
+2. Copy `secrets/staging/ind1.env.example` to a temporary location. Set the cell ID, database password and matching URL, `CELL_ROUTES` entries (`cell_id=http://wireguard-address:8082`), a long random mesh shared secret, domains, ACME email, registry, and immutable image tag.
 3. Encrypt it directly to the expected path:
 
    ```sh
@@ -120,6 +124,28 @@ Traefik performs HTTP-01 validation and redirects HTTP to HTTPS. Keep `postgres_
 
 ## API endpoints
 
-`portal-api` provides `/healthz`, `/readyz`, `/metrics`, and `/api/v1/cell`. `mesh-api` provides `/healthz`, `/readyz`, `/metrics`, `/internal/v1/info`, and `/internal/v1/peers` only on internal networks.
+The temporary authentication scheme is HTTP Basic: the username is the local user UUID and the password is the same UUID. This placeholder must be replaced before production, but database-backed authorization is still enforced.
 
-WireGuard authenticates cell hosts, not application users. Add application-level authorization before introducing sensitive business endpoints.
+- `POST /api/hub/apply-for-opening` requires hub-user authentication, a UUID `Idempotency-Key` header, and `{ "openingId": "...", "openingCellId": "deu1" }`.
+- `GET /api/hub/get-my-applications` requires hub-user authentication. It returns a complete result or `503` with `unreachableCells`; it never silently returns a partial list.
+- `GET /api/org/get-all-applicants/{opening_id}` requires an org user belonging to the opening's organization.
+
+`mesh-api` hosts authenticated `/internal/v1/applications/*` prepare, commit, rollback, and batch-read endpoints. It remains reachable only through cell backend networks and the WireGuard mesh. `/healthz`, `/readyz`, and `/metrics` remain operational endpoints on both APIs.
+
+## Federated ownership and transactions
+
+Every opening and its authoritative application rows live in the opening's native cell. The hub user's home cell stores only `application_id`, `hub_user_id`, and `opening_cell_id` in `remote_applications`; it does not copy the opening ID or application data. `hub_user_id` is the minimum index needed to answer "my applications" without scanning references belonging to every user.
+
+No global database is required for these flows because the caller supplies `openingCellId`. `CELL_ROUTES` is deployment routing configuration, not business data. If a future discovery service is added, it needs only cell network coordinates—not opening IDs.
+
+A same-cell application uses one ordinary PostgreSQL transaction. A cross-cell application uses PostgreSQL prepared transactions:
+
+1. Cell A durably records a coordinator row keyed by the UUID idempotency key.
+2. Cell B prepares the authoritative `applications` insert after validating that the opening is open.
+3. Cell A prepares the minimal `remote_applications` reference.
+4. Cell A durably records `commit`. This is the irrevocable decision point.
+5. Cell A asks Cell B to commit, commits its local prepared transaction, and marks the coordinator complete.
+
+Before a durable commit decision, recovery presumes abort and rolls back both participants. After it, recovery can only commit both participants. A background recovery loop retries unfinished decisions after crashes or partitions. PostgreSQL is configured with `max_prepared_transactions=100`; operators must alert on old rows in `pg_prepared_xacts` and incomplete `application_transactions` records because prepared transactions retain locks.
+
+The destination's unique constraint on `(opening_id, hub_user_id)` prevents duplicate applications. The caller must reuse the same `Idempotency-Key` when retrying an uncertain request. A response saying commit recovery is pending means the commit decision is already durable and the key must not be replaced.

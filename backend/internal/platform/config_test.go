@@ -5,6 +5,7 @@ import "testing"
 func TestLoadRequiresCellAndDatabase(t *testing.T) {
 	t.Setenv("CELL_ID", "")
 	t.Setenv("DATABASE_URL", "")
+	t.Setenv("MESH_SHARED_SECRET", "test-secret-12345")
 	if _, err := Load("test", "8080"); err == nil {
 		t.Fatal("expected missing CELL_ID error")
 	}
@@ -15,15 +16,16 @@ func TestLoadRequiresCellAndDatabase(t *testing.T) {
 	}
 }
 
-func TestLoadParsesPeers(t *testing.T) {
+func TestLoadParsesRoutes(t *testing.T) {
 	t.Setenv("CELL_ID", "ind1")
 	t.Setenv("DATABASE_URL", "postgres://example")
-	t.Setenv("MESH_API_URLS", " http://10.80.0.2:8082/,http://10.80.0.3:8082 ")
+	t.Setenv("MESH_SHARED_SECRET", "test-secret-12345")
+	t.Setenv("CELL_ROUTES", " deu1=http://10.80.0.2:8082/,usa1=http://10.80.0.3:8082 ")
 	config, err := Load("test", "8080")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(config.InternalPeers) != 2 || config.InternalPeers[0] != "http://10.80.0.2:8082" {
-		t.Fatalf("unexpected peers: %#v", config.InternalPeers)
+	if len(config.CellRoutes) != 2 || config.CellRoutes["deu1"] != "http://10.80.0.2:8082" {
+		t.Fatalf("unexpected routes: %#v", config.CellRoutes)
 	}
 }

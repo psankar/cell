@@ -2,6 +2,7 @@ package platform
 
 import (
 	"fmt"
+	"net/url"
 	"os"
 	"strconv"
 	"strings"
@@ -14,7 +15,8 @@ type Config struct {
 	Environment      string
 	CellID           string
 	DatabaseURL      string
-	InternalPeers    []string
+	CellRoutes       map[string]string
+	MeshSharedSecret string
 	ShutdownTimeout  time.Duration
 	ReadinessTimeout time.Duration
 }
@@ -35,7 +37,8 @@ func Load(serviceName, defaultPort string) (Config, error) {
 		Environment:      envOr("APP_ENV", "development"),
 		CellID:           strings.TrimSpace(os.Getenv("CELL_ID")),
 		DatabaseURL:      strings.TrimSpace(os.Getenv("DATABASE_URL")),
-		InternalPeers:    csvEnv("MESH_API_URLS"),
+		CellRoutes:       routeEnv("CELL_ROUTES"),
+		MeshSharedSecret: strings.TrimSpace(os.Getenv("MESH_SHARED_SECRET")),
 		ShutdownTimeout:  shutdownTimeout,
 		ReadinessTimeout: readinessTimeout,
 	}
@@ -45,6 +48,18 @@ func Load(serviceName, defaultPort string) (Config, error) {
 	}
 	if config.DatabaseURL == "" {
 		return Config{}, fmt.Errorf("DATABASE_URL is required")
+	}
+	if config.MeshSharedSecret == "" {
+		return Config{}, fmt.Errorf("MESH_SHARED_SECRET is required")
+	}
+	if len(config.MeshSharedSecret) < 16 {
+		return Config{}, fmt.Errorf("MESH_SHARED_SECRET must be at least 16 characters")
+	}
+	for cellID, rawURL := range config.CellRoutes {
+		parsed, err := url.Parse(rawURL)
+		if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" {
+			return Config{}, fmt.Errorf("invalid CELL_ROUTES URL for %s", cellID)
+		}
 	}
 	if _, err := strconv.Atoi(config.Port); err != nil {
 		return Config{}, fmt.Errorf("PORT must be numeric: %w", err)
@@ -59,11 +74,12 @@ func envOr(key, fallback string) string {
 	return fallback
 }
 
-func csvEnv(key string) []string {
-	var values []string
+func routeEnv(key string) map[string]string {
+	values := make(map[string]string)
 	for value := range strings.SplitSeq(os.Getenv(key), ",") {
-		if value = strings.TrimSpace(value); value != "" {
-			values = append(values, strings.TrimRight(value, "/"))
+		parts := strings.SplitN(strings.TrimSpace(value), "=", 2)
+		if len(parts) == 2 && strings.TrimSpace(parts[0]) != "" && strings.TrimSpace(parts[1]) != "" {
+			values[strings.TrimSpace(parts[0])] = strings.TrimRight(strings.TrimSpace(parts[1]), "/")
 		}
 	}
 	return values

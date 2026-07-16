@@ -1,36 +1,5 @@
 name: multicell-dev
 
-x-postgres: &postgres
-  image: postgres:17.5-alpine
-  restart: unless-stopped
-  environment:
-    POSTGRES_DB: cell
-    POSTGRES_USER: cell
-    POSTGRES_PASSWORD: dev-only-password
-  healthcheck:
-    test: ["CMD-SHELL", "pg_isready -U cell -d cell"]
-    interval: 5s
-    timeout: 3s
-    retries: 20
-  security_opt: ["no-new-privileges:true"]
-
-x-api: &api
-  restart: unless-stopped
-  read_only: true
-  tmpfs: ["/tmp:rw,noexec,nosuid,size=16m"]
-  security_opt: ["no-new-privileges:true"]
-  cap_drop: ["ALL"]
-  healthcheck:
-    test: ["CMD", "/service", "healthcheck"]
-    interval: 15s
-    timeout: 3s
-    retries: 3
-
-x-portal: &portal
-  restart: unless-stopped
-  security_opt: ["no-new-privileges:true"]
-  cap_drop: ["ALL"]
-
 services:
   traefik:
     image: traefik:v3.4.1
@@ -50,132 +19,255 @@ services:
     cap_add: ["NET_BIND_SERVICE"]
 
   postgres-ind1:
-    <<: *postgres
+    image: postgres:17.5-alpine
+    command: ["postgres", "-c", "max_prepared_transactions=100"]
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: cell
+      POSTGRES_USER: cell
+      POSTGRES_PASSWORD: dev-only-password
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U cell -d cell"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    security_opt: ["no-new-privileges:true"]
     volumes: ["postgres_ind1:/var/lib/postgresql/data"]
     networks: [ind1_backend]
   migrate-ind1:
     build: { context: ../../backend, dockerfile: Dockerfile.migrate }
-    environment: { DATABASE_URL: "postgres://cell:dev-only-password@postgres-ind1:5432/cell?sslmode=disable" }
+    environment:
+      CELL_ID: ind1
+      SEED_TEST_DATA: "true"
+      DATABASE_URL: "postgres://cell:dev-only-password@postgres-ind1:5432/cell?sslmode=disable"
     depends_on: { postgres-ind1: { condition: service_healthy } }
     networks: [ind1_backend]
     restart: "no"
   portal-api-ind1:
-    <<: *api
     build: { context: ../../backend, dockerfile: Dockerfile.service, args: { SERVICE: portal-api } }
+    restart: unless-stopped
+    read_only: true
+    tmpfs: ["/tmp:rw,noexec,nosuid,size=16m"]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: ["ALL"]
+    healthcheck:
+      test: ["CMD", "/service", "healthcheck"]
+      interval: 15s
+      timeout: 3s
+      retries: 3
     environment:
       APP_ENV: development
       CELL_ID: ind1
       DATABASE_URL: "postgres://cell:dev-only-password@postgres-ind1:5432/cell?sslmode=disable"
-      MESH_API_URLS: "http://mesh-api-deu1:8082,http://mesh-api-usa1:8082"
+      CELL_ROUTES: "deu1=http://mesh-api-deu1:8082,usa1=http://mesh-api-usa1:8082"
+      MESH_SHARED_SECRET: "dev-only-mesh-secret"
     depends_on: { migrate-ind1: { condition: service_completed_successfully } }
     networks: [ind1_ingress, ind1_backend, mesh]
   mesh-api-ind1:
-    <<: *api
     build: { context: ../../backend, dockerfile: Dockerfile.service, args: { SERVICE: mesh-api } }
+    restart: unless-stopped
+    read_only: true
+    tmpfs: ["/tmp:rw,noexec,nosuid,size=16m"]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: ["ALL"]
+    healthcheck:
+      test: ["CMD", "/service", "healthcheck"]
+      interval: 15s
+      timeout: 3s
+      retries: 3
     environment:
       APP_ENV: development
       CELL_ID: ind1
       DATABASE_URL: "postgres://cell:dev-only-password@postgres-ind1:5432/cell?sslmode=disable"
-      MESH_API_URLS: "http://mesh-api-deu1:8082,http://mesh-api-usa1:8082"
+      CELL_ROUTES: "deu1=http://mesh-api-deu1:8082,usa1=http://mesh-api-usa1:8082"
+      MESH_SHARED_SECRET: "dev-only-mesh-secret"
     depends_on: { migrate-ind1: { condition: service_completed_successfully } }
     networks: [ind1_backend, mesh]
   admin-portal-ind1:
-    <<: *portal
     build: { context: ../.., dockerfile: portal-shell/Dockerfile, args: { PORTAL: admin-portal } }
+    restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: ["ALL"]
     networks: [ind1_ingress]
   hub-portal-ind1:
-    <<: *portal
     build: { context: ../.., dockerfile: portal-shell/Dockerfile, args: { PORTAL: hub-portal } }
+    restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: ["ALL"]
     networks: [ind1_ingress]
   orgs-portal-ind1:
-    <<: *portal
     build: { context: ../.., dockerfile: portal-shell/Dockerfile, args: { PORTAL: orgs-portal } }
+    restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: ["ALL"]
     networks: [ind1_ingress]
 
   postgres-deu1:
-    <<: *postgres
+    image: postgres:17.5-alpine
+    command: ["postgres", "-c", "max_prepared_transactions=100"]
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: cell
+      POSTGRES_USER: cell
+      POSTGRES_PASSWORD: dev-only-password
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U cell -d cell"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    security_opt: ["no-new-privileges:true"]
     volumes: ["postgres_deu1:/var/lib/postgresql/data"]
     networks: [deu1_backend]
   migrate-deu1:
     build: { context: ../../backend, dockerfile: Dockerfile.migrate }
-    environment: { DATABASE_URL: "postgres://cell:dev-only-password@postgres-deu1:5432/cell?sslmode=disable" }
+    environment:
+      CELL_ID: deu1
+      SEED_TEST_DATA: "true"
+      DATABASE_URL: "postgres://cell:dev-only-password@postgres-deu1:5432/cell?sslmode=disable"
     depends_on: { postgres-deu1: { condition: service_healthy } }
     networks: [deu1_backend]
     restart: "no"
   portal-api-deu1:
-    <<: *api
     build: { context: ../../backend, dockerfile: Dockerfile.service, args: { SERVICE: portal-api } }
+    restart: unless-stopped
+    read_only: true
+    tmpfs: ["/tmp:rw,noexec,nosuid,size=16m"]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: ["ALL"]
+    healthcheck:
+      test: ["CMD", "/service", "healthcheck"]
+      interval: 15s
+      timeout: 3s
+      retries: 3
     environment:
       APP_ENV: development
       CELL_ID: deu1
       DATABASE_URL: "postgres://cell:dev-only-password@postgres-deu1:5432/cell?sslmode=disable"
-      MESH_API_URLS: "http://mesh-api-ind1:8082,http://mesh-api-usa1:8082"
+      CELL_ROUTES: "ind1=http://mesh-api-ind1:8082,usa1=http://mesh-api-usa1:8082"
+      MESH_SHARED_SECRET: "dev-only-mesh-secret"
     depends_on: { migrate-deu1: { condition: service_completed_successfully } }
     networks: [deu1_ingress, deu1_backend, mesh]
   mesh-api-deu1:
-    <<: *api
     build: { context: ../../backend, dockerfile: Dockerfile.service, args: { SERVICE: mesh-api } }
+    restart: unless-stopped
+    read_only: true
+    tmpfs: ["/tmp:rw,noexec,nosuid,size=16m"]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: ["ALL"]
+    healthcheck:
+      test: ["CMD", "/service", "healthcheck"]
+      interval: 15s
+      timeout: 3s
+      retries: 3
     environment:
       APP_ENV: development
       CELL_ID: deu1
       DATABASE_URL: "postgres://cell:dev-only-password@postgres-deu1:5432/cell?sslmode=disable"
-      MESH_API_URLS: "http://mesh-api-ind1:8082,http://mesh-api-usa1:8082"
+      CELL_ROUTES: "ind1=http://mesh-api-ind1:8082,usa1=http://mesh-api-usa1:8082"
+      MESH_SHARED_SECRET: "dev-only-mesh-secret"
     depends_on: { migrate-deu1: { condition: service_completed_successfully } }
     networks: [deu1_backend, mesh]
   admin-portal-deu1:
-    <<: *portal
     build: { context: ../.., dockerfile: portal-shell/Dockerfile, args: { PORTAL: admin-portal } }
+    restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: ["ALL"]
     networks: [deu1_ingress]
   hub-portal-deu1:
-    <<: *portal
     build: { context: ../.., dockerfile: portal-shell/Dockerfile, args: { PORTAL: hub-portal } }
+    restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: ["ALL"]
     networks: [deu1_ingress]
   orgs-portal-deu1:
-    <<: *portal
     build: { context: ../.., dockerfile: portal-shell/Dockerfile, args: { PORTAL: orgs-portal } }
+    restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: ["ALL"]
     networks: [deu1_ingress]
 
   postgres-usa1:
-    <<: *postgres
+    image: postgres:17.5-alpine
+    command: ["postgres", "-c", "max_prepared_transactions=100"]
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: cell
+      POSTGRES_USER: cell
+      POSTGRES_PASSWORD: dev-only-password
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U cell -d cell"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    security_opt: ["no-new-privileges:true"]
     volumes: ["postgres_usa1:/var/lib/postgresql/data"]
     networks: [usa1_backend]
   migrate-usa1:
     build: { context: ../../backend, dockerfile: Dockerfile.migrate }
-    environment: { DATABASE_URL: "postgres://cell:dev-only-password@postgres-usa1:5432/cell?sslmode=disable" }
+    environment:
+      CELL_ID: usa1
+      SEED_TEST_DATA: "true"
+      DATABASE_URL: "postgres://cell:dev-only-password@postgres-usa1:5432/cell?sslmode=disable"
     depends_on: { postgres-usa1: { condition: service_healthy } }
     networks: [usa1_backend]
     restart: "no"
   portal-api-usa1:
-    <<: *api
     build: { context: ../../backend, dockerfile: Dockerfile.service, args: { SERVICE: portal-api } }
+    restart: unless-stopped
+    read_only: true
+    tmpfs: ["/tmp:rw,noexec,nosuid,size=16m"]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: ["ALL"]
+    healthcheck:
+      test: ["CMD", "/service", "healthcheck"]
+      interval: 15s
+      timeout: 3s
+      retries: 3
     environment:
       APP_ENV: development
       CELL_ID: usa1
       DATABASE_URL: "postgres://cell:dev-only-password@postgres-usa1:5432/cell?sslmode=disable"
-      MESH_API_URLS: "http://mesh-api-ind1:8082,http://mesh-api-deu1:8082"
+      CELL_ROUTES: "ind1=http://mesh-api-ind1:8082,deu1=http://mesh-api-deu1:8082"
+      MESH_SHARED_SECRET: "dev-only-mesh-secret"
     depends_on: { migrate-usa1: { condition: service_completed_successfully } }
     networks: [usa1_ingress, usa1_backend, mesh]
   mesh-api-usa1:
-    <<: *api
     build: { context: ../../backend, dockerfile: Dockerfile.service, args: { SERVICE: mesh-api } }
+    restart: unless-stopped
+    read_only: true
+    tmpfs: ["/tmp:rw,noexec,nosuid,size=16m"]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: ["ALL"]
+    healthcheck:
+      test: ["CMD", "/service", "healthcheck"]
+      interval: 15s
+      timeout: 3s
+      retries: 3
     environment:
       APP_ENV: development
       CELL_ID: usa1
       DATABASE_URL: "postgres://cell:dev-only-password@postgres-usa1:5432/cell?sslmode=disable"
-      MESH_API_URLS: "http://mesh-api-ind1:8082,http://mesh-api-deu1:8082"
+      CELL_ROUTES: "ind1=http://mesh-api-ind1:8082,deu1=http://mesh-api-deu1:8082"
+      MESH_SHARED_SECRET: "dev-only-mesh-secret"
     depends_on: { migrate-usa1: { condition: service_completed_successfully } }
     networks: [usa1_backend, mesh]
   admin-portal-usa1:
-    <<: *portal
     build: { context: ../.., dockerfile: portal-shell/Dockerfile, args: { PORTAL: admin-portal } }
+    restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: ["ALL"]
     networks: [usa1_ingress]
   hub-portal-usa1:
-    <<: *portal
     build: { context: ../.., dockerfile: portal-shell/Dockerfile, args: { PORTAL: hub-portal } }
+    restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: ["ALL"]
     networks: [usa1_ingress]
   orgs-portal-usa1:
-    <<: *portal
     build: { context: ../.., dockerfile: portal-shell/Dockerfile, args: { PORTAL: orgs-portal } }
+    restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: ["ALL"]
     networks: [usa1_ingress]
 
 networks:

@@ -19,6 +19,16 @@ func main() {
 		logger.Error("DATABASE_URL is required")
 		os.Exit(1)
 	}
+	cellID := strings.TrimSpace(os.Getenv("CELL_ID"))
+	if cellID == "" {
+		logger.Error("CELL_ID is required")
+		os.Exit(1)
+	}
+	seedTestData := strings.TrimSpace(os.Getenv("SEED_TEST_DATA"))
+	if seedTestData != "true" && seedTestData != "false" {
+		logger.Error("SEED_TEST_DATA must be true or false")
+		os.Exit(1)
+	}
 	connection, err := pgx.Connect(context.Background(), databaseURL)
 	if err != nil {
 		logger.Error("database connection failed", "error", err)
@@ -37,7 +47,7 @@ func main() {
 	}
 	sort.Strings(files)
 	for _, file := range files {
-		if err := applyMigration(context.Background(), connection, file); err != nil {
+		if err := applyMigration(context.Background(), connection, file, cellID, seedTestData); err != nil {
 			logger.Error("migration failed", "file", file, "error", err)
 			os.Exit(1)
 		}
@@ -45,7 +55,7 @@ func main() {
 	}
 }
 
-func applyMigration(ctx context.Context, connection *pgx.Conn, file string) error {
+func applyMigration(ctx context.Context, connection *pgx.Conn, file, cellID, seedTestData string) error {
 	name := filepath.Base(file)
 	var applied bool
 	if err := connection.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM schema_migrations WHERE name = $1)`, name).Scan(&applied); err != nil {
@@ -63,6 +73,9 @@ func applyMigration(ctx context.Context, connection *pgx.Conn, file string) erro
 		return err
 	}
 	defer transaction.Rollback(ctx)
+	if _, err := transaction.Exec(ctx, `SELECT set_config('app.cell_id', $1, true), set_config('app.seed_test_data', $2, true)`, cellID, seedTestData); err != nil {
+		return err
+	}
 	if _, err := transaction.Exec(ctx, string(contents)); err != nil {
 		return fmt.Errorf("execute %s: %w", name, err)
 	}

@@ -5,8 +5,8 @@ import (
 	"log/slog"
 	"net/http"
 	"os"
-	"time"
 
+	"example.com/multicell/internal/openings"
 	"example.com/multicell/internal/platform"
 )
 
@@ -41,20 +41,11 @@ func main() {
 		platform.WriteJSON(w, http.StatusOK, map[string]string{"status": "ready"})
 	}))
 	mux.Handle("/metrics", metrics.Handler(config.ServiceName))
-	mux.HandleFunc("/api/v1/cell", platform.Method(http.MethodGet, func(w http.ResponseWriter, r *http.Request) {
-		ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
-		defer cancel()
-		var databaseTime time.Time
-		if err := database.QueryRow(ctx, "SELECT now()").Scan(&databaseTime); err != nil {
-			logger.Error("database query failed", "error", err)
-			platform.WriteJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "database unavailable"})
-			return
-		}
-		platform.WriteJSON(w, http.StatusOK, map[string]any{
-			"cellId": config.CellID, "environment": config.Environment,
-			"service": config.ServiceName, "databaseTime": databaseTime.UTC(),
-		})
-	}))
+	service := openings.New(database, config, logger)
+	service.RegisterPortal(mux)
+	recoveryContext, cancelRecovery := context.WithCancel(context.Background())
+	defer cancelRecovery()
+	service.StartRecovery(recoveryContext)
 
 	if err := platform.Run(context.Background(), config, logger, platform.Middleware(logger, metrics, mux)); err != nil {
 		logger.Error("server stopped", "error", err)
