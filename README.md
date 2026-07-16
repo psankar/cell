@@ -1,6 +1,6 @@
 # Multi-cell platform
 
-This repository runs three isolated cells: `ind1`, `deu1`, and `usa1`. Each cell has PostgreSQL, portal-facing `server1`, WireGuard-only `server2`, and the Admin, Hub, and Organizations React portals.
+This repository runs three isolated cells: `ind1`, `deu1`, and `usa1`. Each cell has PostgreSQL, a portal-facing `portal-api`, a WireGuard-only `mesh-api`, and the Admin, Hub, and Organizations React portals.
 
 There are exactly two environments:
 
@@ -17,15 +17,15 @@ flowchart LR
     Traefik --> Admin[Admin Portal]
     Traefik --> Hub[Hub Portal]
     Traefik --> Orgs[Organizations Portal]
-    Traefik -->|same-origin /api| S1[server1]
-    S1 --> DB[(PostgreSQL)]
-    S2[server2] --> DB
-    S1 -->|WireGuard subnet TCP 8082| WG[Cell mesh]
-    S2 -->|WireGuard subnet TCP 8082| WG
-    WG --> Remote[server2 in another cell]
+    Traefik -->|same-origin /api| PortalAPI[portal-api]
+    PortalAPI --> DB[(PostgreSQL)]
+    MeshAPI[mesh-api] --> DB
+    PortalAPI -->|WireGuard subnet TCP 8082| WG[Cell mesh]
+    MeshAPI -->|WireGuard subnet TCP 8082| WG
+    WG --> Remote[mesh-api in another cell]
 ```
 
-For cell `ind1`, STAGING maps Admin to `ind1.example.net`, Hub to `ind1.example.com`, and Organizations to `ind1.example.org`. Each portal calls only same-origin `/api`; Traefik sends that path to the local `server1`. PostgreSQL and `server1` publish no host ports. `server2` binds only to the VM's WireGuard address, and nftables permits cross-cell traffic only to TCP 8082 on the WireGuard subnet.
+For cell `ind1`, STAGING maps Admin to `ind1.example.net`, Hub to `ind1.example.com`, and Organizations to `ind1.example.org`. Each portal calls only same-origin `/api`; Traefik sends that path to the local `portal-api`. PostgreSQL and `portal-api` publish no host ports. `mesh-api` binds only to the VM's WireGuard address, and nftables permits cross-cell traffic only to TCP 8082 on the WireGuard subnet.
 
 ## Prerequisites
 
@@ -75,12 +75,12 @@ The default registry is `ghcr.io/vetchium` and the default tag is the current 12
 make publish REGISTRY=ghcr.io/vetchium TAG=2026.07.16-1
 ```
 
-This creates `multicell-server1`, `multicell-server2`, `multicell-migrate`, `multicell-admin-portal`, `multicell-hub-portal`, and `multicell-orgs-portal`. STAGING never compiles source and its Compose file contains no `build:` entries.
+This creates `multicell-portal-api`, `multicell-mesh-api`, `multicell-migrate`, `multicell-admin-portal`, `multicell-hub-portal`, and `multicell-orgs-portal`. STAGING never compiles source and its Compose file contains no `build:` entries.
 
 ## Configure a STAGING cell
 
 1. Copy `.sops.yaml.example` to `.sops.yaml` and replace the age recipient.
-2. Copy `secrets/staging/ind1.env.example` to a temporary location. Set the cell ID, database password and matching URL, remote `server2` WireGuard URLs, domains, ACME email, registry, and immutable image tag.
+2. Copy `secrets/staging/ind1.env.example` to a temporary location. Set the cell ID, database password and matching URL, remote `mesh-api` WireGuard URLs, domains, ACME email, registry, and immutable image tag.
 3. Encrypt it directly to the expected path:
 
    ```sh
@@ -120,6 +120,6 @@ Traefik performs HTTP-01 validation and redirects HTTP to HTTPS. Keep `postgres_
 
 ## API endpoints
 
-`server1` provides `/healthz`, `/readyz`, `/metrics`, and `/api/v1/cell`. `server2` provides `/healthz`, `/readyz`, `/metrics`, `/internal/v1/info`, and `/internal/v1/peers` only on internal networks.
+`portal-api` provides `/healthz`, `/readyz`, `/metrics`, and `/api/v1/cell`. `mesh-api` provides `/healthz`, `/readyz`, `/metrics`, `/internal/v1/info`, and `/internal/v1/peers` only on internal networks.
 
 WireGuard authenticates cell hosts, not application users. Add application-level authorization before introducing sensitive business endpoints.

@@ -6,8 +6,8 @@ These instructions apply to the entire repository and to AI coding tools includi
 
 - Preserve the cell boundary. PostgreSQL must never publish a host port.
 - Never attach a portal to a backend or mesh network.
-- Never expose `server2` through Traefik or a public host address. STAGING may bind it only to `WG_LISTEN_ADDRESS:8082`.
-- Keep `server1` behind the same-origin `/api` routes unless a reviewed requirement explicitly adds a public API domain.
+- Never expose `mesh-api` through Traefik or a public host address. STAGING may bind it only to `WG_LISTEN_ADDRESS:8082`.
+- Keep `portal-api` behind the same-origin `/api` routes unless a reviewed requirement explicitly adds a public API domain.
 - Cross-cell traffic must target TCP 8082 on the WireGuard subnet. Do not add broad API-container internet egress.
 - Do not mount `/var/run/docker.sock` into Traefik. Routing uses the file provider.
 - Never commit plaintext secrets, private keys, generated WireGuard configurations, or decrypted runtime environments.
@@ -16,8 +16,8 @@ These instructions apply to the entire repository and to AI coding tools includi
 
 ## Repository map
 
-- `backend/cmd/server1`: portal-facing API
-- `backend/cmd/server2`: WireGuard-only internal API
+- `backend/cmd/portal-api`: portal-facing API
+- `backend/cmd/mesh-api`: WireGuard-only internal API
 - `backend/cmd/migrate`: ordered SQL migration runner
 - `backend/internal/platform`: shared runtime, HTTP, logging, and database code
 - `backend/migrations`: forward-only database migrations
@@ -39,6 +39,6 @@ make dev-validate
 make dev-smoke
 ```
 
-For deployment or Dockerfile changes, also build the affected images. Confirm with `docker compose config` that portals have ingress only, PostgreSQL has backend only, and no public port maps to PostgreSQL or `server1`.
+For deployment or Dockerfile changes, also build the affected images. Confirm with `docker compose config` that portals have ingress only, PostgreSQL has backend only, and no public port maps to PostgreSQL or `portal-api`.
 
 Use Go's standard library where practical, structured `slog` logging, bounded network timeouts, graceful shutdown, and explicit environment validation. React code must call only same-origin `/api` paths.

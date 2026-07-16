@@ -35,7 +35,7 @@ func Load(serviceName, defaultPort string) (Config, error) {
 		Environment:      envOr("APP_ENV", "development"),
 		CellID:           strings.TrimSpace(os.Getenv("CELL_ID")),
 		DatabaseURL:      strings.TrimSpace(os.Getenv("DATABASE_URL")),
-		InternalPeers:    csvEnv("INTERNAL_SERVER2_URLS"),
+		InternalPeers:    csvEnv("MESH_API_URLS"),
 		ShutdownTimeout:  shutdownTimeout,
 		ReadinessTimeout: readinessTimeout,
 	}

@@ -50,13 +50,13 @@ services:
     restart: "no"
     security_opt: ["no-new-privileges:true"]
 
-  server1:
-    image: ${IMAGE_REGISTRY}/multicell-server1:${IMAGE_TAG}
+  portal-api:
+    image: ${IMAGE_REGISTRY}/multicell-portal-api:${IMAGE_TAG}
     environment:
       APP_ENV: ${APP_ENV}
       CELL_ID: ${CELL_ID}
       DATABASE_URL: ${DATABASE_URL}
-      INTERNAL_SERVER2_URLS: ${INTERNAL_SERVER2_URLS}
+      MESH_API_URLS: ${MESH_API_URLS}
     depends_on:
       migrate: { condition: service_completed_successfully }
     networks: [ingress, backend, mesh]
@@ -71,13 +71,13 @@ services:
       timeout: 3s
       retries: 3
 
-  server2:
-    image: ${IMAGE_REGISTRY}/multicell-server2:${IMAGE_TAG}
+  mesh-api:
+    image: ${IMAGE_REGISTRY}/multicell-mesh-api:${IMAGE_TAG}
     environment:
       APP_ENV: ${APP_ENV}
       CELL_ID: ${CELL_ID}
       DATABASE_URL: ${DATABASE_URL}
-      INTERNAL_SERVER2_URLS: ${INTERNAL_SERVER2_URLS}
+      MESH_API_URLS: ${MESH_API_URLS}
     depends_on:
       migrate: { condition: service_completed_successfully }
     ports: ["${WG_LISTEN_ADDRESS}:8082:8082"]
@@ -133,7 +133,7 @@ configs:
             priority: 100
             entryPoints: [websecure]
             middlewares: [security-headers, compression]
-            service: server1
+            service: portal-api
             tls: { certResolver: letsencrypt }
           admin:
             rule: "Host(`${ADMIN_HOST}`)"
@@ -154,8 +154,8 @@ configs:
             service: orgs-portal
             tls: { certResolver: letsencrypt }
         services:
-          server1:
-            loadBalancer: { servers: [{ url: "http://server1:8081" }] }
+          portal-api:
+            loadBalancer: { servers: [{ url: "http://portal-api:8081" }] }
           admin-portal:
             loadBalancer: { servers: [{ url: "http://admin-portal:8080" }] }
           hub-portal:

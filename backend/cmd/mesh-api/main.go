@@ -23,8 +23,8 @@ type peerResult struct {
 
 func main() {
 	platform.RunHealthcheckIfRequested("8082")
-	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil)).With("service", "server2")
-	config, err := platform.Load("server2", "8082")
+	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil)).With("service", "mesh-api")
+	config, err := platform.Load("mesh-api", "8082")
 	if err != nil {
 		logger.Error("invalid configuration", "error", err)
 		os.Exit(1)

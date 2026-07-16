@@ -18,7 +18,7 @@ func TestLoadRequiresCellAndDatabase(t *testing.T) {
 func TestLoadParsesPeers(t *testing.T) {
 	t.Setenv("CELL_ID", "ind1")
 	t.Setenv("DATABASE_URL", "postgres://example")
-	t.Setenv("INTERNAL_SERVER2_URLS", " http://10.80.0.2:8082/,http://10.80.0.3:8082 ")
+	t.Setenv("MESH_API_URLS", " http://10.80.0.2:8082/,http://10.80.0.3:8082 ")
 	config, err := Load("test", "8080")
 	if err != nil {
 		t.Fatal(err)

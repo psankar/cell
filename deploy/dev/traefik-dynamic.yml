@@ -42,7 +42,7 @@ http:
   services:
     ind1-api:
       loadBalancer:
-        servers: [{ url: "http://server1-ind1:8081" }]
+        servers: [{ url: "http://portal-api-ind1:8081" }]
     ind1-admin:
       loadBalancer:
         servers: [{ url: "http://admin-portal-ind1:8080" }]
@@ -54,7 +54,7 @@ http:
         servers: [{ url: "http://orgs-portal-ind1:8080" }]
     deu1-api:
       loadBalancer:
-        servers: [{ url: "http://server1-deu1:8081" }]
+        servers: [{ url: "http://portal-api-deu1:8081" }]
     deu1-admin:
       loadBalancer:
         servers: [{ url: "http://admin-portal-deu1:8080" }]
@@ -66,7 +66,7 @@ http:
         servers: [{ url: "http://orgs-portal-deu1:8080" }]
     usa1-api:
       loadBalancer:
-        servers: [{ url: "http://server1-usa1:8081" }]
+        servers: [{ url: "http://portal-api-usa1:8081" }]
     usa1-admin:
       loadBalancer:
         servers: [{ url: "http://admin-portal-usa1:8080" }]

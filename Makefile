@@ -80,17 +80,17 @@ dev-smoke:
 	done; \
 	for cell in ind1 deu1 usa1; do \
 		docker run --rm --network multicell-dev_mesh curlimages/curl:8.14.1 \
-			--fail --silent --show-error "http://server2-$$cell:8082/internal/v1/peers" >/dev/null; \
+			--fail --silent --show-error "http://mesh-api-$$cell:8082/internal/v1/peers" >/dev/null; \
 	done; \
 	if docker run --rm --network multicell-dev_ind1_ingress --entrypoint sh curlimages/curl:8.14.1 \
-		-c 'curl --connect-timeout 2 --silent http://server2-ind1:8082/healthz >/dev/null'; then \
-		echo 'Network isolation failure: an ingress-only container reached server2' >&2; exit 1; \
+		-c 'curl --connect-timeout 2 --silent http://mesh-api-ind1:8082/healthz >/dev/null'; then \
+		echo 'Network isolation failure: an ingress-only container reached mesh-api' >&2; exit 1; \
 	fi; \
 	echo 'DEV smoke tests passed'
 
 publish:
-	docker build -f backend/Dockerfile.service --build-arg SERVICE=server1 -t $(REGISTRY)/multicell-server1:$(TAG) backend
-	docker build -f backend/Dockerfile.service --build-arg SERVICE=server2 -t $(REGISTRY)/multicell-server2:$(TAG) backend
+	docker build -f backend/Dockerfile.service --build-arg SERVICE=portal-api -t $(REGISTRY)/multicell-portal-api:$(TAG) backend
+	docker build -f backend/Dockerfile.service --build-arg SERVICE=mesh-api -t $(REGISTRY)/multicell-mesh-api:$(TAG) backend
 	docker build -f backend/Dockerfile.migrate -t $(REGISTRY)/multicell-migrate:$(TAG) backend
 	docker build -f portal-shell/Dockerfile --build-arg PORTAL=admin-portal -t $(REGISTRY)/multicell-admin-portal:$(TAG) .
 	docker build -f portal-shell/Dockerfile --build-arg PORTAL=hub-portal -t $(REGISTRY)/multicell-hub-portal:$(TAG) .

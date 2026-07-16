@@ -59,24 +59,24 @@ services:
     depends_on: { postgres-ind1: { condition: service_healthy } }
     networks: [ind1_backend]
     restart: "no"
-  server1-ind1:
+  portal-api-ind1:
     <<: *api
-    build: { context: ../../backend, dockerfile: Dockerfile.service, args: { SERVICE: server1 } }
+    build: { context: ../../backend, dockerfile: Dockerfile.service, args: { SERVICE: portal-api } }
     environment:
       APP_ENV: development
       CELL_ID: ind1
       DATABASE_URL: "postgres://cell:dev-only-password@postgres-ind1:5432/cell?sslmode=disable"
-      INTERNAL_SERVER2_URLS: "http://server2-deu1:8082,http://server2-usa1:8082"
+      MESH_API_URLS: "http://mesh-api-deu1:8082,http://mesh-api-usa1:8082"
     depends_on: { migrate-ind1: { condition: service_completed_successfully } }
     networks: [ind1_ingress, ind1_backend, mesh]
-  server2-ind1:
+  mesh-api-ind1:
     <<: *api
-    build: { context: ../../backend, dockerfile: Dockerfile.service, args: { SERVICE: server2 } }
+    build: { context: ../../backend, dockerfile: Dockerfile.service, args: { SERVICE: mesh-api } }
     environment:
       APP_ENV: development
       CELL_ID: ind1
       DATABASE_URL: "postgres://cell:dev-only-password@postgres-ind1:5432/cell?sslmode=disable"
-      INTERNAL_SERVER2_URLS: "http://server2-deu1:8082,http://server2-usa1:8082"
+      MESH_API_URLS: "http://mesh-api-deu1:8082,http://mesh-api-usa1:8082"
     depends_on: { migrate-ind1: { condition: service_completed_successfully } }
     networks: [ind1_backend, mesh]
   admin-portal-ind1:
@@ -102,24 +102,24 @@ services:
     depends_on: { postgres-deu1: { condition: service_healthy } }
     networks: [deu1_backend]
     restart: "no"
-  server1-deu1:
+  portal-api-deu1:
     <<: *api
-    build: { context: ../../backend, dockerfile: Dockerfile.service, args: { SERVICE: server1 } }
+    build: { context: ../../backend, dockerfile: Dockerfile.service, args: { SERVICE: portal-api } }
     environment:
       APP_ENV: development
       CELL_ID: deu1
       DATABASE_URL: "postgres://cell:dev-only-password@postgres-deu1:5432/cell?sslmode=disable"
-      INTERNAL_SERVER2_URLS: "http://server2-ind1:8082,http://server2-usa1:8082"
+      MESH_API_URLS: "http://mesh-api-ind1:8082,http://mesh-api-usa1:8082"
     depends_on: { migrate-deu1: { condition: service_completed_successfully } }
     networks: [deu1_ingress, deu1_backend, mesh]
-  server2-deu1:
+  mesh-api-deu1:
     <<: *api
-    build: { context: ../../backend, dockerfile: Dockerfile.service, args: { SERVICE: server2 } }
+    build: { context: ../../backend, dockerfile: Dockerfile.service, args: { SERVICE: mesh-api } }
     environment:
       APP_ENV: development
       CELL_ID: deu1
       DATABASE_URL: "postgres://cell:dev-only-password@postgres-deu1:5432/cell?sslmode=disable"
-      INTERNAL_SERVER2_URLS: "http://server2-ind1:8082,http://server2-usa1:8082"
+      MESH_API_URLS: "http://mesh-api-ind1:8082,http://mesh-api-usa1:8082"
     depends_on: { migrate-deu1: { condition: service_completed_successfully } }
     networks: [deu1_backend, mesh]
   admin-portal-deu1:
@@ -145,24 +145,24 @@ services:
     depends_on: { postgres-usa1: { condition: service_healthy } }
     networks: [usa1_backend]
     restart: "no"
-  server1-usa1:
+  portal-api-usa1:
     <<: *api
-    build: { context: ../../backend, dockerfile: Dockerfile.service, args: { SERVICE: server1 } }
+    build: { context: ../../backend, dockerfile: Dockerfile.service, args: { SERVICE: portal-api } }
     environment:
       APP_ENV: development
       CELL_ID: usa1
       DATABASE_URL: "postgres://cell:dev-only-password@postgres-usa1:5432/cell?sslmode=disable"
-      INTERNAL_SERVER2_URLS: "http://server2-ind1:8082,http://server2-deu1:8082"
+      MESH_API_URLS: "http://mesh-api-ind1:8082,http://mesh-api-deu1:8082"
     depends_on: { migrate-usa1: { condition: service_completed_successfully } }
     networks: [usa1_ingress, usa1_backend, mesh]
-  server2-usa1:
+  mesh-api-usa1:
     <<: *api
-    build: { context: ../../backend, dockerfile: Dockerfile.service, args: { SERVICE: server2 } }
+    build: { context: ../../backend, dockerfile: Dockerfile.service, args: { SERVICE: mesh-api } }
     environment:
       APP_ENV: development
       CELL_ID: usa1
       DATABASE_URL: "postgres://cell:dev-only-password@postgres-usa1:5432/cell?sslmode=disable"
-      INTERNAL_SERVER2_URLS: "http://server2-ind1:8082,http://server2-deu1:8082"
+      MESH_API_URLS: "http://mesh-api-ind1:8082,http://mesh-api-deu1:8082"
     depends_on: { migrate-usa1: { condition: service_completed_successfully } }
     networks: [usa1_backend, mesh]
   admin-portal-usa1:

@@ -12,8 +12,8 @@ import (
 
 func main() {
 	platform.RunHealthcheckIfRequested("8081")
-	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil)).With("service", "server1")
-	config, err := platform.Load("server1", "8081")
+	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil)).With("service", "portal-api")
+	config, err := platform.Load("portal-api", "8081")
 	if err != nil {
 		logger.Error("invalid configuration", "error", err)
 		os.Exit(1)
