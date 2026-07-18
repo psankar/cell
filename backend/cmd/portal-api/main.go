@@ -45,7 +45,7 @@ func main() {
 	service.RegisterPortal(mux)
 	recoveryContext, cancelRecovery := context.WithCancel(context.Background())
 	defer cancelRecovery()
-	service.StartRecovery(recoveryContext)
+	service.StartPendingRecovery(recoveryContext)
 
 	if err := platform.Run(context.Background(), config, logger, platform.Middleware(logger, metrics, mux)); err != nil {
 		logger.Error("server stopped", "error", err)

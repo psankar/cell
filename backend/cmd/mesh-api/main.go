@@ -40,7 +40,11 @@ func main() {
 		platform.WriteJSON(w, http.StatusOK, map[string]string{"status": "ready"})
 	})
 	mux.Handle("/metrics", metrics.Handler(config.ServiceName))
-	openings.New(database, config, logger).RegisterMesh(mux)
+	service := openings.New(database, config, logger)
+	service.RegisterMesh(mux)
+	deliveryContext, cancelDelivery := context.WithCancel(context.Background())
+	defer cancelDelivery()
+	service.StartOutboxDelivery(deliveryContext)
 
 	if err := platform.Run(context.Background(), config, logger, platform.Middleware(logger, metrics, mux)); err != nil {
 		logger.Error("server stopped", "error", err)

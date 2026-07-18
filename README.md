@@ -128,9 +128,10 @@ The temporary authentication scheme is HTTP Basic: the username is the local use
 
 - `POST /api/hub/apply-for-opening` requires hub-user authentication, a UUID `Idempotency-Key` header, and `{ "openingId": "...", "openingCellId": "deu1" }`.
 - `GET /api/hub/get-my-applications` requires hub-user authentication. It returns a complete result or `503` with `unreachableCells`; it never silently returns a partial list.
+- `GET /api/hub/get-my-application/{application_id}` returns a committed application, `202` while an uncertain cross-cell request is being recovered, or `409` for a rejected request.
 - `GET /api/org/get-all-applicants/{opening_id}` requires an org user belonging to the opening's organization.
 
-`mesh-api` hosts authenticated `/internal/v1/applications/*` prepare, commit, rollback, and batch-read endpoints. It remains reachable only through cell backend networks and the WireGuard mesh. `/healthz`, `/readyz`, and `/metrics` remain operational endpoints on both APIs.
+`mesh-api` hosts authenticated `/internal/v1/applications/*` create, index-event, and batch-read endpoints. It remains reachable only through cell backend networks and the WireGuard mesh. `/healthz`, `/readyz`, and `/metrics` remain operational endpoints on both APIs.
 
 ## Federated ownership and transactions
 
@@ -138,14 +139,14 @@ Every opening and its authoritative application rows live in the opening's nativ
 
 No global database is required for these flows because the caller supplies `openingCellId`. `CELL_ROUTES` is deployment routing configuration, not business data. If a future discovery service is added, it needs only cell network coordinates—not opening IDs.
 
-A same-cell application uses one ordinary PostgreSQL transaction. A cross-cell application uses PostgreSQL prepared transactions:
+A same-cell application uses one ordinary PostgreSQL transaction. A cross-cell application uses an idempotent workflow and transactional outbox:
 
-1. Cell A durably records a coordinator row keyed by the UUID idempotency key.
-2. Cell B prepares the authoritative `applications` insert after validating that the opening is open.
-3. Cell A prepares the minimal `remote_applications` reference.
-4. Cell A durably records `commit`. This is the irrevocable decision point.
-5. Cell A asks Cell B to commit, commits its local prepared transaction, and marks the coordinator complete.
+1. Cell A inserts a `remote_applications` row in `pending` state, keyed by the UUID idempotency key.
+2. Cell A asks Cell B to create the application with that application ID.
+3. Cell B commits the authoritative `applications` row and an `application_outbox` event in one local transaction.
+4. Cell A marks its row `confirmed` and returns success.
+5. Cell B's outbox worker delivers the event until Cell A acknowledges it; the event repairs Cell A if it crashed before step 4.
 
-Before a durable commit decision, recovery presumes abort and rolls back both participants. After it, recovery can only commit both participants. A background recovery loop retries unfinished decisions after crashes or partitions. PostgreSQL is configured with `max_prepared_transactions=100`; operators must alert on old rows in `pg_prepared_xacts` and incomplete `application_transactions` records because prepared transactions retain locks.
+Cell A also retries old `pending` rows. Cell B's create operation and Cell A's event handler are idempotent, so lost responses and duplicate delivery are safe. A pending single-application read returns `202`, while a list read returns `503` with `pendingApplicationIds` rather than silently omitting an uncertain application.
 
-The destination's unique constraint on `(opening_id, hub_user_id)` prevents duplicate applications. The caller must reuse the same `Idempotency-Key` when retrying an uncertain request. A response saying commit recovery is pending means the commit decision is already durable and the key must not be replaced.
+The destination's unique constraint on `(opening_id, hub_user_id)` prevents duplicate applications. The caller must reuse the same `Idempotency-Key` when retrying an uncertain request.

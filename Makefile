@@ -82,6 +82,11 @@ dev-smoke:
 		http://127.0.0.1/api/hub/apply-for-opening); \
 	printf '%s' "$$response" | grep -q '66666666-6666-4666-8666-666666666666'; \
 	response=$$(curl --fail --silent --show-error \
+		-u '11111111-1111-4111-8111-111111111111:11111111-1111-4111-8111-111111111111' \
+		-H 'Host: hub.ind1.localhost' \
+		http://127.0.0.1/api/hub/get-my-application/66666666-6666-4666-8666-666666666666); \
+	printf '%s' "$$response" | grep -q '44444444-4444-4444-8444-222222222222'; \
+	response=$$(curl --fail --silent --show-error \
 		-u '11111111-1111-4111-8111-111111111111:11111111-1111-4111-8111-111111111111' -H 'Host: hub.ind1.localhost' \
 		http://127.0.0.1/api/hub/get-my-applications); \
 	printf '%s' "$$response" | grep -q '44444444-4444-4444-8444-222222222222'; \
